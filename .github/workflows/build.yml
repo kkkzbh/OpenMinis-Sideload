@@ -1,12 +1,38 @@
 name: Build SideStore IPA
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '17 0 * * *'
   push:
     branches: [main]
 permissions:
   contents: read
+concurrency:
+  group: upstream-release
+  cancel-in-progress: false
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.upstream.outputs.sha }}
+      changed: ${{ steps.upstream.outputs.changed }}
+    steps:
+      - id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api repos/OpenMinis/OpenMinis/commits/main --jq '.sha')
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '.body')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [[ "$notes" == *"https://github.com/OpenMinis/OpenMinis/tree/$sha)"* ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Already published $sha" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
   build:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
     runs-on: macos-15
     timeout-minutes: 180
     steps:
@@ -14,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: OpenMinis/OpenMinis
-          ref: 1a71df0f381cefde80bf912b723de6f9831bc177
+          ref: ${{ needs.check.outputs.sha }}
           path: upstream
           submodules: recursive
       - name: Configure build
@@ -41,7 +67,7 @@ jobs:
             upstream/deps/include
             upstream/deps/libs
             upstream/deps/resources
-          key: device-arm64-xcode26.3-1a71df0-v1
+          key: device-arm64-xcode26.3-${{ needs.check.outputs.sha }}-v1
       - name: Build native dependencies
         if: steps.native.outputs.cache-hit != 'true'
         working-directory: upstream
@@ -60,11 +86,11 @@ jobs:
             upstream/deps/include
             upstream/deps/libs
             upstream/deps/resources
-          key: device-arm64-xcode26.3-1a71df0-v1
+          key: device-arm64-xcode26.3-${{ needs.check.outputs.sha }}-v1
       - name: Build app and extensions
         working-directory: upstream
         run: |
-          xcodebuild -quiet -project src/ios/Minis.xcodeproj -scheme Minis -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -quiet -project src/ios/Minis.xcodeproj -scheme Minis -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" CODE_SIGNING_ALLOWED=NO build
       - name: Package for personal signing
         run: |
           mkdir -p out/Payload
@@ -78,8 +104,50 @@ jobs:
           sign "$app/PlugIns/AgentWidgetExtension.appex" AgentWidget/AgentWidget.entitlements
           sign "$app" Minis.entitlements
           codesign --verify --deep --strict "$app"
+          for bundle in "$app" "$app"/PlugIns/*.appex; do
+            codesign -d --entitlements - --xml "$bundle" > "$RUNNER_TEMP/$(basename "$bundle").plist"
+          done
+          python3 - "$RUNNER_TEMP" <<'PYTHON'
+          import json, pathlib, plistlib, sys
+          root = pathlib.Path(sys.argv[1])
+          keys = set()
+          for name in ["Minis.app", "MinisShare.appex", "AgentWidgetExtension.appex", "MinisFileProvider.appex"]:
+              keys.update(plistlib.loads((root / (name + ".plist")).read_bytes()))
+          pathlib.Path("entitlements.json").write_text(json.dumps(sorted(keys)))
+          PYTHON
           zip -qry OpenMinis.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
           name: OpenMinis
-          path: out/OpenMinis.ipa
+          path: |
+            out/OpenMinis.ipa
+            out/entitlements.json
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenMinis
+          path: out
+      - name: Publish IPA and source together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          tag="upstream-$UPSTREAM_SHA"
+          gh release download --pattern source.json --dir previous
+          python3 scripts/source.py out/OpenMinis.ipa previous/source.json "$GITHUB_REPOSITORY" "$UPSTREAM_SHA" "$tag" "$GITHUB_RUN_NUMBER"
+          (cd out && sha256sum OpenMinis.ipa > SHA256SUMS)
+          version=$(jq -r '.apps[0].versions[0].version' out/source.json)
+          printf '[Upstream source](https://github.com/OpenMinis/OpenMinis/tree/%s)\n' "$UPSTREAM_SHA" > notes.md
+          if ! gh release view "$tag" --json isDraft --jq '.isDraft' > draft; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "OpenMinis $version ($GITHUB_RUN_NUMBER)" --notes-file notes.md
+          else
+            test "$(cat draft)" = true
+          fi
+          gh release upload "$tag" out/OpenMinis.ipa out/source.json out/SHA256SUMS --clobber
+          gh release edit "$tag" --draft=false --latest
