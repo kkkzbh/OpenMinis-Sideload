@@ -1,21 +1,21 @@
 diff --git a/src/ios/Agent/Background/BackgroundKeepAliveManager.swift b/src/ios/Agent/Background/BackgroundKeepAliveManager.swift
-index 61536fe..7fd5cf8 100644
+index 0970792..e97f022 100644
 --- a/src/ios/Agent/Background/BackgroundKeepAliveManager.swift
 +++ b/src/ios/Agent/Background/BackgroundKeepAliveManager.swift
-@@ -2345,7 +2345,7 @@ extension BackgroundKeepAliveManager {
+@@ -2327,7 +2327,7 @@ extension BackgroundKeepAliveManager {
      enum ContinuedMode: String { case off, preferred, fallback }
  
      static let continuedModeKey = "bka.continuedProcessingMode"
 -    static let continuedIdPrefix = "com.openminis.app.continued."
 +    static let continuedIdPrefix = Bundle.main.bundleIdentifier! + ".continued."
  
-     /// The settings switch wins: off (the default) means never. When it is on,
-     /// a DEBUG override (bka.continuedProcessingMode) may pick another mode;
+     /// [T-bka-continued-killed-card] The id of the continued task this process
+     /// is running, cleared when it completes. Still set at the next launch =
 diff --git a/src/ios/Debug/DebugJSONRPC.swift b/src/ios/Debug/DebugJSONRPC.swift
-index 891e878..4c4551d 100644
+index 674e4b9..7771918 100644
 --- a/src/ios/Debug/DebugJSONRPC.swift
 +++ b/src/ios/Debug/DebugJSONRPC.swift
-@@ -1939,7 +1939,7 @@ final class DebugJSONRPC: @unchecked Sendable {
+@@ -2107,7 +2107,7 @@ final class DebugJSONRPC: @unchecked Sendable {
          // where the FileProvider extension writes its diagnostic log.
          if stripped.hasPrefix("AppGroup/") {
              let fm = FileManager.default
@@ -82,10 +82,10 @@ index 6577ca4..87c5eea 100644
          if fm.fileExists(atPath: canonical.path) {
              try? fm.removeItem(at: legacy)
 diff --git a/src/ios/Minis.entitlements b/src/ios/Minis.entitlements
-index ff7d003..4001209 100644
+index a9f8d68..4001209 100644
 --- a/src/ios/Minis.entitlements
 +++ b/src/ios/Minis.entitlements
-@@ -2,35 +2,10 @@
+@@ -2,37 +2,10 @@
  <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
  <plist version="1.0">
  <dict>
@@ -107,6 +107,8 @@ index ff7d003..4001209 100644
 -	<array>
 -		<string>CloudKit</string>
 -	</array>
+-	<key>com.apple.developer.kernel.extended-virtual-addressing</key>
+-	<true/>
 -	<key>com.apple.developer.nfc.readersession.formats</key>
 -	<array>
 -		<string>TAG</string>
@@ -122,7 +124,7 @@ index ff7d003..4001209 100644
  	<array>
  		<string>group.com.openminis.app</string>
 diff --git a/src/ios/Minis.xcodeproj/project.pbxproj b/src/ios/Minis.xcodeproj/project.pbxproj
-index b338001..1e633c5 100644
+index 3535a6a..75767f4 100644
 --- a/src/ios/Minis.xcodeproj/project.pbxproj
 +++ b/src/ios/Minis.xcodeproj/project.pbxproj
 @@ -7,6 +7,7 @@
@@ -133,7 +135,7 @@ index b338001..1e633c5 100644
  		21FED4B7BB6F6D9476C9992E /* VoiceProvider+System.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88993FC8E3F0199C6638F664 /* VoiceProvider+System.swift */; };
  		241D530017827D7F0EB604DE /* VoiceProviderFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2941B643B8A2F048A2B154E /* VoiceProviderFactory.swift */; };
  		2A4FD49F872431D703328384 /* VoiceOutputPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 424510790AF3FB2452D3CCE3 /* VoiceOutputPlayer.swift */; };
-@@ -262,8 +263,10 @@
+@@ -304,8 +305,10 @@
  		E5E000003 /* ShareViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000013 /* ShareViewModel.swift */; };
  		E5E000004 /* PendingShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000016 /* PendingShare.swift */; };
  		E5E000005 /* SharedContainerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000017 /* SharedContainerStore.swift */; };
@@ -144,7 +146,7 @@ index b338001..1e633c5 100644
  		E5E000008 /* ShareCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000019 /* ShareCoordinator.swift */; };
  		E5E000009 /* MinisShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5E000010 /* MinisShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
  		E5E00000A /* MainInterface.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = E5E00001A /* MainInterface.storyboard */; };
-@@ -1040,6 +1043,7 @@
+@@ -1133,6 +1136,7 @@
  		E5E000015 /* ShareExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
  		E5E000016 /* PendingShare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingShare.swift; sourceTree = "<group>"; };
  		E5E000017 /* SharedContainerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedContainerStore.swift; sourceTree = "<group>"; };
@@ -152,15 +154,15 @@ index b338001..1e633c5 100644
  		E5E000018 /* Minis.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Minis.entitlements; sourceTree = "<group>"; };
  		E5E000019 /* ShareCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareCoordinator.swift; sourceTree = "<group>"; };
  		E5E00001A /* MainInterface.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = MainInterface.storyboard; sourceTree = "<group>"; };
-@@ -2094,6 +2098,7 @@
+@@ -2221,6 +2225,7 @@
  				E5E000019 /* ShareCoordinator.swift */,
  				E5E0000A2 /* ExternalFileImporter.swift */,
  				E5E000017 /* SharedContainerStore.swift */,
 +				12345A017 /* SideloadGroup.swift */,
  				AADDA9E02F6ECCF400B66649 /* ThumbnailCache.swift */,
- 			);
- 			path = Shared;
-@@ -3452,6 +3457,7 @@
+ 				4D4143000000000000000015 /* Platform */,
+ 				4D414666BB0F24FA03272554 /* Notifications+App.swift */,
+@@ -3635,6 +3640,7 @@
  				E5D00026 /* OnboardingModelSelectionView.swift in Sources */,
  				E5E000006 /* PendingShare.swift in Sources */,
  				E5E000007 /* SharedContainerStore.swift in Sources */,
@@ -168,7 +170,7 @@ index b338001..1e633c5 100644
  				E5E000008 /* ShareCoordinator.swift in Sources */,
  				E5E0000A1 /* ExternalFileImporter.swift in Sources */,
  				E5G000001 /* BackgroundKeepAliveManager.swift in Sources */,
-@@ -3631,6 +3637,7 @@
+@@ -3857,6 +3863,7 @@
  				E5E000003 /* ShareViewModel.swift in Sources */,
  				E5E000004 /* PendingShare.swift in Sources */,
  				E5E000005 /* SharedContainerStore.swift in Sources */,
@@ -176,7 +178,7 @@ index b338001..1e633c5 100644
  			);
  			runOnlyForDeploymentPostprocessing = 0;
  		};
-@@ -3638,6 +3645,7 @@
+@@ -3864,6 +3871,7 @@
  			isa = PBXSourcesBuildPhase;
  			buildActionMask = 2147483647;
  			files = (
@@ -185,10 +187,10 @@ index b338001..1e633c5 100644
  				E5FP00002 /* FileProviderEnumerator.swift in Sources */,
  				E5FP00003 /* FileProviderItem.swift in Sources */,
 diff --git a/src/ios/MinisApp.swift b/src/ios/MinisApp.swift
-index 41cd9e9..29cf032 100644
+index 1e2bba0..0aa5d87 100644
 --- a/src/ios/MinisApp.swift
 +++ b/src/ios/MinisApp.swift
-@@ -791,7 +791,7 @@ struct MinisApp: App {
+@@ -799,7 +799,7 @@ struct MinisApp: App {
          guard previous != current else { return }
          UserDefaults.standard.set(current, forKey: key)
  
@@ -197,7 +199,7 @@ index 41cd9e9..29cf032 100644
          let dir = container.appendingPathComponent("MinisConfig", isDirectory: true)
          try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
          let url = dir.appendingPathComponent("fp-sync-trace.log")
-@@ -1178,7 +1178,7 @@ struct MinisApp: App {
+@@ -1191,7 +1191,7 @@ struct MinisApp: App {
      private static func migrateSharedDirToAppGroup() {
          let fm = FileManager.default
          let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first!
@@ -206,7 +208,7 @@ index 41cd9e9..29cf032 100644
  
          let migrations: [(source: URL, dest: URL, label: String)] = [
              // Legacy Library/MinisChat/shared → new shared
-@@ -1219,7 +1219,7 @@ struct MinisApp: App {
+@@ -1232,7 +1232,7 @@ struct MinisApp: App {
      /// targets logged during MOUNT setup.
      private static func logFPSyncTracePaths() {
          let fm = FileManager.default
@@ -216,7 +218,7 @@ index 41cd9e9..29cf032 100644
          let containerPath = containerURL?.path ?? "<nil>"
          let resolvedContainer = containerURL?.resolvingSymlinksInPath().path ?? "<nil>"
 diff --git a/src/ios/Shared/SharedContainerStore.swift b/src/ios/Shared/SharedContainerStore.swift
-index f9cf77a..ae67ac1 100644
+index 502542d..9b8595f 100644
 --- a/src/ios/Shared/SharedContainerStore.swift
 +++ b/src/ios/Shared/SharedContainerStore.swift
 @@ -3,7 +3,7 @@ import Foundation
