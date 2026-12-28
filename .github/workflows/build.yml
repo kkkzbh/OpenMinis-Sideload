@@ -33,7 +33,7 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.changed == 'true'
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +48,7 @@ jobs:
         run: |
           git apply ../sidestore.patch
           cp src/ios/Configs/ProviderCustomization.xcconfig{.example,}
-          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
           xcodebuild -version
           brew install ninja llvm lld libarchive pkg-config meson
           echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
@@ -67,7 +67,7 @@ jobs:
             upstream/deps/include
             upstream/deps/libs
             upstream/deps/resources
-          key: device-arm64-xcode26.3-${{ needs.check.outputs.sha }}-v1
+          key: device-arm64-xcode27.2-${{ needs.check.outputs.sha }}-v1
       - name: Build native dependencies
         if: steps.native.outputs.cache-hit != 'true'
         working-directory: upstream
@@ -86,7 +86,7 @@ jobs:
             upstream/deps/include
             upstream/deps/libs
             upstream/deps/resources
-          key: device-arm64-xcode26.3-${{ needs.check.outputs.sha }}-v1
+          key: device-arm64-xcode27.2-${{ needs.check.outputs.sha }}-v1
       - name: Build app and extensions
         working-directory: upstream
         run: |
